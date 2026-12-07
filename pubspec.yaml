@@ -1,0 +1,36 @@
+name: purpleume
+description: purpleUMe rooms for Flutter apps on Android and iOS. Join a room, publish your camera and microphone, show video with the moderation cover. Wraps the purpleUMe Android and iOS SDKs.
+version: 0.1.0-beta.0
+homepage: https://purpleume.com/docs/flutter-sdk/
+repository: https://github.com/purple-computer/purpleume-flutter-sdk
+issue_tracker: https://github.com/purple-computer/purpleume-flutter-sdk/issues
+topics:
+  - webrtc
+  - video
+  - video-call
+  - live-streaming
+
+environment:
+  sdk: ^3.11.0
+  flutter: '>=3.44.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Used by the code Pigeon generates (lib/src/messages.g.dart).
+  meta: ^1.16.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  pigeon: ^29.0.1
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.purpleume.flutter
+        pluginClass: PurpleumePlugin
+      ios:
+        pluginClass: PurpleumePlugin

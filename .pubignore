@@ -1,0 +1,20 @@
+# pub reads this file instead of .gitignore in this directory, so it repeats
+# the build outputs of .gitignore: without them, a package published after
+# flutter test carries build/. The integration test needs the dev stack of
+# the purpleUMe repository and is not part of the package.
+TESTING.md
+pigeon/
+example/integration_test/
+/build/
+.dart_tool/
+/pubspec.lock
+.flutter-plugins-dependencies
+/coverage/
+**/doc/api/
+**/ios/Flutter/ephemeral/
+**/android/local.properties
+*.iml
+.idea/
+.DS_Store
+.build/
+.swiftpm/
