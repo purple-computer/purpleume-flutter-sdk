@@ -1,3 +1,8 @@
+## 0.1.0-beta.2
+
+- Android: 0.1.0-beta.1 did not compile (`Unresolved reference 'LocalTrackPublication'` in
+  `Convert.kt`). The missing import is added. iOS was not affected.
+
 ## 0.1.0-beta.1
 
 - Wraps the purpleUMe Android SDK 0.1.0-beta.3 and iOS SDK 0.1.0-beta.4 (before: 0.1.0-beta.2 and

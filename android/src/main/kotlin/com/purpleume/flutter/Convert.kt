@@ -1,6 +1,7 @@
 package com.purpleume.flutter
 
 import com.purpleume.rtc.LocalParticipant
+import com.purpleume.rtc.LocalTrackPublication
 import com.purpleume.rtc.Participant
 import com.purpleume.rtc.PurpleumeException
 import com.purpleume.rtc.RemoteTrackPublication

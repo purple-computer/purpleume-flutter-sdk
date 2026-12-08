@@ -1,5 +1,5 @@
 group = "com.purpleume.flutter"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 
 buildscript {
     val kotlinVersion = "2.4.20"

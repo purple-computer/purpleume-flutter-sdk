@@ -8,7 +8,7 @@ It wraps the purpleUMe [Android SDK](https://github.com/purple-computer/purpleum
 simulcast, statistics and the moderation cover are theirs. The names are those of the Web, Android
 and iOS SDKs: `Room.connect(token)`, participants, publications, events and errors.
 
-> Preview release (`0.1.0-beta.1`). Screen sharing and messages are not available yet.
+> Preview release (`0.1.0-beta.2`). Screen sharing and messages are not available yet.
 
 ## Requirements
 
