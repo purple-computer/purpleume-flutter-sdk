@@ -67,10 +67,16 @@ enum ModerationAction {
   static ModerationAction of(String? wire) => _of(values, wire, (v) => v.value, notify);
 }
 
-/// Whether a track is currently flagged.
+/// What a [Moderation] event says about a track. [paused]: the account's
+/// moderation was paused; the track is not analysed and follows the project's
+/// fail mode (`open`: it keeps flowing; `closed`: it is held back) (the
+/// event's `reason` and `resumesAt` say why and until when). [resumed]: it is
+/// analysed again (the publication is [TrackModerationState.clear]).
 enum ModerationState {
   flagged('flagged'),
-  clear('clear');
+  clear('clear'),
+  paused('paused'),
+  resumed('resumed');
 
   const ModerationState(this.value);
   final String value;
@@ -81,12 +87,16 @@ enum ModerationState {
 /// Moderation state of a publication. [off]: not moderated. [unavailable]: the
 /// track is not being analysed (see [RoomEvent]s `ModerationStatusChanged` and
 /// `TrackModerationStatus`); with fail mode [ModerationFailMode.closed] the
-/// server withholds it meanwhile.
+/// server withholds it meanwhile. [paused]: the account's moderation is paused
+/// (`TrackPublication.moderationPause` says why); the track is not analysed
+/// (fail mode `open`: it keeps flowing; `closed`: the server holds it back)
+/// and is never blurred or covered.
 enum TrackModerationState {
   off('off'),
   clear('clear'),
   flagged('flagged'),
-  unavailable('unavailable');
+  unavailable('unavailable'),
+  paused('paused');
 
   const TrackModerationState(this.value);
   final String value;

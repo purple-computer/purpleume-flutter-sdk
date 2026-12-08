@@ -470,7 +470,16 @@ struct PublicationMsg: Hashable, CustomStringConvertible {
   var kind: String
   var source: String
   var muted: Bool
+  /// Your own publications only (null for remote ones): the server has muted
+  /// the track, and you have muted it yourself. `muted` is either of them.
+  var mutedByServer: Bool? = nil
+  var mutedByPublisher: Bool? = nil
   var moderation: String
+  /// Set exactly while [moderation] is `paused`: why the account's moderation
+  /// is paused (`quota`, `review`, or a later value), and when it resumes by
+  /// itself in milliseconds since the Unix epoch (null when not known).
+  var moderationPauseReason: String? = nil
+  var moderationPauseResumesAt: Int64? = nil
   var layers: [LayerMsg]? = nil
   /// A playable track is there: always for your own publications, once
   /// subscribed for remote ones.
@@ -487,20 +496,28 @@ struct PublicationMsg: Hashable, CustomStringConvertible {
     let kind = pigeonVar_list[1] as! String
     let source = pigeonVar_list[2] as! String
     let muted = pigeonVar_list[3] as! Bool
-    let moderation = pigeonVar_list[4] as! String
-    let layers: [LayerMsg]? = nilOrValue(pigeonVar_list[5])
-    let hasTrack = pigeonVar_list[6] as! Bool
-    let subscribed = pigeonVar_list[7] as! Bool
-    let paused = pigeonVar_list[8] as! Bool
-    let quality = pigeonVar_list[9] as! String
-    let priority = pigeonVar_list[10] as! Int64
+    let mutedByServer: Bool? = nilOrValue(pigeonVar_list[4])
+    let mutedByPublisher: Bool? = nilOrValue(pigeonVar_list[5])
+    let moderation = pigeonVar_list[6] as! String
+    let moderationPauseReason: String? = nilOrValue(pigeonVar_list[7])
+    let moderationPauseResumesAt: Int64? = nilOrValue(pigeonVar_list[8])
+    let layers: [LayerMsg]? = nilOrValue(pigeonVar_list[9])
+    let hasTrack = pigeonVar_list[10] as! Bool
+    let subscribed = pigeonVar_list[11] as! Bool
+    let paused = pigeonVar_list[12] as! Bool
+    let quality = pigeonVar_list[13] as! String
+    let priority = pigeonVar_list[14] as! Int64
 
     return PublicationMsg(
       sid: sid,
       kind: kind,
       source: source,
       muted: muted,
+      mutedByServer: mutedByServer,
+      mutedByPublisher: mutedByPublisher,
       moderation: moderation,
+      moderationPauseReason: moderationPauseReason,
+      moderationPauseResumesAt: moderationPauseResumesAt,
       layers: layers,
       hasTrack: hasTrack,
       subscribed: subscribed,
@@ -515,7 +532,11 @@ struct PublicationMsg: Hashable, CustomStringConvertible {
       kind,
       source,
       muted,
+      mutedByServer,
+      mutedByPublisher,
       moderation,
+      moderationPauseReason,
+      moderationPauseResumesAt,
       layers,
       hasTrack,
       subscribed,
@@ -528,7 +549,7 @@ struct PublicationMsg: Hashable, CustomStringConvertible {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.sid, rhs.sid) && MessagesPigeonInternal.deepEquals(lhs.kind, rhs.kind) && MessagesPigeonInternal.deepEquals(lhs.source, rhs.source) && MessagesPigeonInternal.deepEquals(lhs.muted, rhs.muted) && MessagesPigeonInternal.deepEquals(lhs.moderation, rhs.moderation) && MessagesPigeonInternal.deepEquals(lhs.layers, rhs.layers) && MessagesPigeonInternal.deepEquals(lhs.hasTrack, rhs.hasTrack) && MessagesPigeonInternal.deepEquals(lhs.subscribed, rhs.subscribed) && MessagesPigeonInternal.deepEquals(lhs.paused, rhs.paused) && MessagesPigeonInternal.deepEquals(lhs.quality, rhs.quality) && MessagesPigeonInternal.deepEquals(lhs.priority, rhs.priority)
+    return MessagesPigeonInternal.deepEquals(lhs.sid, rhs.sid) && MessagesPigeonInternal.deepEquals(lhs.kind, rhs.kind) && MessagesPigeonInternal.deepEquals(lhs.source, rhs.source) && MessagesPigeonInternal.deepEquals(lhs.muted, rhs.muted) && MessagesPigeonInternal.deepEquals(lhs.mutedByServer, rhs.mutedByServer) && MessagesPigeonInternal.deepEquals(lhs.mutedByPublisher, rhs.mutedByPublisher) && MessagesPigeonInternal.deepEquals(lhs.moderation, rhs.moderation) && MessagesPigeonInternal.deepEquals(lhs.moderationPauseReason, rhs.moderationPauseReason) && MessagesPigeonInternal.deepEquals(lhs.moderationPauseResumesAt, rhs.moderationPauseResumesAt) && MessagesPigeonInternal.deepEquals(lhs.layers, rhs.layers) && MessagesPigeonInternal.deepEquals(lhs.hasTrack, rhs.hasTrack) && MessagesPigeonInternal.deepEquals(lhs.subscribed, rhs.subscribed) && MessagesPigeonInternal.deepEquals(lhs.paused, rhs.paused) && MessagesPigeonInternal.deepEquals(lhs.quality, rhs.quality) && MessagesPigeonInternal.deepEquals(lhs.priority, rhs.priority)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -537,7 +558,11 @@ struct PublicationMsg: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: kind, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: source, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: muted, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: mutedByServer, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: mutedByPublisher, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: moderation, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: moderationPauseReason, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: moderationPauseResumesAt, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: layers, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: hasTrack, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: subscribed, hasher: &hasher)
@@ -547,7 +572,7 @@ struct PublicationMsg: Hashable, CustomStringConvertible {
   }
 
   public var description: String {
-    return "PublicationMsg(sid: \(String(describing: sid)), kind: \(String(describing: kind)), source: \(String(describing: source)), muted: \(String(describing: muted)), moderation: \(String(describing: moderation)), layers: \(String(describing: layers)), hasTrack: \(String(describing: hasTrack)), subscribed: \(String(describing: subscribed)), paused: \(String(describing: paused)), quality: \(String(describing: quality)), priority: \(String(describing: priority)))"
+    return "PublicationMsg(sid: \(String(describing: sid)), kind: \(String(describing: kind)), source: \(String(describing: source)), muted: \(String(describing: muted)), mutedByServer: \(String(describing: mutedByServer)), mutedByPublisher: \(String(describing: mutedByPublisher)), moderation: \(String(describing: moderation)), moderationPauseReason: \(String(describing: moderationPauseReason)), moderationPauseResumesAt: \(String(describing: moderationPauseResumesAt)), layers: \(String(describing: layers)), hasTrack: \(String(describing: hasTrack)), subscribed: \(String(describing: subscribed)), paused: \(String(describing: paused)), quality: \(String(describing: quality)), priority: \(String(describing: priority)))"
   }
 }
 
@@ -957,7 +982,8 @@ struct RoomEventMsg: Hashable, CustomStringConvertible {
   var publication: PublicationMsg? = nil
   /// `trackMuted`: muted. `moderationStatus`: available. `reconnected`: resumed.
   var flag: Bool? = nil
-  /// `moderation`: state, category, action, incidentId. `trackModerationStatus`:
+  /// `moderation`: state, category, action, incidentId (with `paused`, the
+  /// reason and the date are the publication's moderationPause). `trackModerationStatus`:
   /// moderation, reason, failMode. `moderationStatus`: failMode, processedIn.
   /// `participantLeft`: reason. `trackPaused` / `trackResumed`: reason.
   /// `disconnected`: reason. `connectionQuality`: quality. `limitExceeded`:

@@ -5,7 +5,14 @@ import UIKit
 /// The Flutter plugin: `PurpleumeHostApi` on top of `PurpleumeRTC`. Flutter
 /// calls everything on the main thread; the rooms live on the main actor.
 public final class PurpleumePlugin: NSObject, FlutterPlugin {
+    /// The cores of the engines this plugin is registered with, until each engine goes.
     private static var cores: [PluginCore] = []
+
+    private let core: PluginCore
+
+    private init(core: PluginCore) {
+        self.core = core
+    }
 
     public static func register(with registrar: FlutterPluginRegistrar) {
         MainActor.assumeIsolated {
@@ -15,6 +22,25 @@ public final class PurpleumePlugin: NSObject, FlutterPlugin {
             RoomEventsStreamHandler.register(with: messenger, streamHandler: core.events)
             registrar.register(VideoViewFactory(core: core), withId: "purpleume/video")
             cores.append(core)
+            // Published so that the engine calls detachFromEngine(for:) when it goes.
+            registrar.publish(PurpleumePlugin(core: core))
+        }
+    }
+
+    /// The engine is going (an add-to-app engine destroyed, for example): the Dart side that
+    /// owned the rooms is gone with it, so leave every room, as the Android plugin does in
+    /// onDetachedFromEngine. Otherwise the camera, the microphone, the connection and
+    /// the minutes would go on until the process ends.
+    public func detachFromEngine(for registrar: FlutterPluginRegistrar) {
+        let core = self.core
+        let detach = { @MainActor in
+            PurpleumePlugin.cores.removeAll { $0 === core }
+            core.detach()
+        }
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { detach() }
+        } else {
+            Task { @MainActor in detach() }
         }
     }
 }
@@ -92,8 +118,30 @@ final class PluginCore {
         for case let v? in views.values.map(\.view) where v.roomId == roomId { v.refresh() }
     }
 
+    /// Leave every room and stop delivering events: the engine is gone.
+    func detach() {
+        events.sink = nil
+        let left = Array(rooms.values)
+        rooms.removeAll()
+        for pump in pumps.values { pump.cancel() }
+        pumps.removeAll()
+        views.removeAll()
+        for room in left {
+            Task { @MainActor in await room.disconnect() }
+        }
+    }
+
+    /// A room the Dart side lost track of under the same id (a hot restart starts its ids again
+    /// at 1): nobody could leave it any more, so leave it now.
+    private func replace(_ id: Int64) {
+        guard let old = rooms.removeValue(forKey: id) else { return }
+        pumps.removeValue(forKey: id)?.cancel()
+        Task { @MainActor in await old.disconnect() }
+    }
+
     func connect(_ id: Int64, _ token: String, _ o: ConnectOptionsMsg) async throws -> RoomSnapshotMsg {
-        try await sdk {
+        replace(id)
+        return try await sdk {
             let api = flutterApi
             let provider: (@Sendable () async throws -> String)? = o.hasTokenProvider
                 ? { @Sendable in try await api.getToken(roomId: id) }
@@ -136,6 +184,9 @@ final class PluginCore {
     }
 
     private func forward(_ id: Int64, _ room: Room, _ event: RoomEvent) {
+        // A room replaced under its id (see replace) says nothing more to the Dart side, and its
+        // end must not take the new room's entry with it.
+        guard rooms[id] === room else { return }
         if let msg = eventMsg(id, room, event) {
             events.sink?.success(msg)
         }

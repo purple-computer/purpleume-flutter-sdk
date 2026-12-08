@@ -3,7 +3,10 @@ allprojects {
         google()
         mavenCentral()
         // The purpleUMe Android SDK, which the purpleume plugin uses.
-        maven("https://purpleume.com/maven")
+        maven {
+            url = uri("https://purpleume.com/maven")
+            content { includeGroup("com.purpleume") }
+        }
     }
 }
 

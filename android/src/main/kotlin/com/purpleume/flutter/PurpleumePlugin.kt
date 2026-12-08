@@ -130,7 +130,18 @@ class PurpleumePlugin : FlutterPlugin, PurpleumeHostApi {
 
     // --- PurpleumeHostApi -------------------------------------------------------
 
+    /**
+     * A room the Dart side lost track of under the same id (a hot restart starts its ids again at
+     * 1): nobody could leave it any more, so leave it now.
+     */
+    private fun replace(roomId: Long) {
+        val old = rooms.remove(roomId) ?: return
+        old.events?.cancel()
+        scope.launch { runCatching { old.room.disconnect() } }
+    }
+
     override suspend fun connect(roomId: Long, token: String, options: ConnectOptionsMsg): RoomSnapshotMsg = sdk {
+        replace(roomId)
         val api = flutterApi
         val getToken: (suspend () -> String)? =
             if (options.hasTokenProvider && api != null) {
@@ -170,6 +181,9 @@ class PurpleumePlugin : FlutterPlugin, PurpleumeHostApi {
     }
 
     private fun forward(roomId: Long, e: Entry, event: RoomEvent) {
+        // A room replaced under its id (see replace) says nothing more to the Dart side, and its
+        // end must not take the new room's entry with it.
+        if (rooms[roomId] !== e) return
         val msg = eventMsg(roomId, e.room, event)
         sink?.success(msg)
         for (v in views.values) if (v.roomId == roomId) v.refresh()

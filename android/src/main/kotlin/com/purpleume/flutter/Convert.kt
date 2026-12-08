@@ -18,12 +18,17 @@ internal fun PurpleumeException.toMsg() =
 
 internal fun publicationMsg(p: TrackPublication): PublicationMsg {
     val remote = p as? RemoteTrackPublication
+    val local = p as? LocalTrackPublication
     return PublicationMsg(
         sid = p.sid,
         kind = p.kind.value,
         source = p.source.value,
         muted = p.muted,
+        mutedByServer = local?.mutedByServer,
+        mutedByPublisher = local?.mutedByPublisher,
         moderation = p.moderation.value,
+        moderationPauseReason = p.moderationPause?.reason,
+        moderationPauseResumesAt = p.moderationPause?.resumesAt,
         layers = p.layers?.map { LayerMsg(it.rid, it.width?.toLong(), it.height?.toLong()) },
         hasTrack = p.track != null,
         subscribed = remote?.subscribed ?: false,
@@ -105,8 +110,9 @@ internal fun eventMsg(roomId: Long, room: Room, e: RoomEvent): RoomEventMsg {
         is RoomEvent.TrackMuted -> msg("trackMuted", e.participant, e.publication, flag = e.muted)
         is RoomEvent.TrackPaused -> msg("trackPaused", e.participant, e.publication, text1 = e.reason)
         is RoomEvent.TrackResumed -> msg("trackResumed", e.participant, e.publication, text1 = e.reason)
+        // With PAUSED, the reason and the date cross as the publication's moderationPause.
         is RoomEvent.Moderation ->
-            msg("moderation", e.participant, e.publication, text1 = e.state.value, text2 = e.category.value, text3 = e.action.value, text4 = e.incidentId)
+            msg("moderation", e.participant, e.publication, text1 = e.state.value, text2 = e.category?.value, text3 = e.action?.value, text4 = e.incidentId)
         is RoomEvent.TrackModerationStatus ->
             msg("trackModerationStatus", e.participant, e.publication, text1 = e.moderation.value, text2 = e.reason, text3 = e.failMode.value)
         is RoomEvent.ModerationStatus -> msg("moderationStatus", flag = e.available, text1 = e.failMode.value, text2 = e.processedIn)

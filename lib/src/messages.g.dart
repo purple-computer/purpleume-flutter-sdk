@@ -439,7 +439,11 @@ class PublicationMsg {
     required this.kind,
     required this.source,
     required this.muted,
+    this.mutedByServer,
+    this.mutedByPublisher,
     required this.moderation,
+    this.moderationPauseReason,
+    this.moderationPauseResumesAt,
     this.layers,
     required this.hasTrack,
     required this.subscribed,
@@ -456,7 +460,20 @@ class PublicationMsg {
 
   bool muted;
 
+  /// Your own publications only (null for remote ones): the server has muted
+  /// the track, and you have muted it yourself. `muted` is either of them.
+  bool? mutedByServer;
+
+  bool? mutedByPublisher;
+
   String moderation;
+
+  /// Set exactly while [moderation] is `paused`: why the account's moderation
+  /// is paused (`quota`, `review`, or a later value), and when it resumes by
+  /// itself in milliseconds since the Unix epoch (null when not known).
+  String? moderationPauseReason;
+
+  int? moderationPauseResumesAt;
 
   List<LayerMsg>? layers;
 
@@ -478,7 +495,11 @@ class PublicationMsg {
       kind,
       source,
       muted,
+      mutedByServer,
+      mutedByPublisher,
       moderation,
+      moderationPauseReason,
+      moderationPauseResumesAt,
       layers,
       hasTrack,
       subscribed,
@@ -498,13 +519,17 @@ class PublicationMsg {
       kind: result[1]! as String,
       source: result[2]! as String,
       muted: result[3]! as bool,
-      moderation: result[4]! as String,
-      layers: (result[5] as List<Object?>?)?.cast<LayerMsg>(),
-      hasTrack: result[6]! as bool,
-      subscribed: result[7]! as bool,
-      paused: result[8]! as bool,
-      quality: result[9]! as String,
-      priority: result[10]! as int,
+      mutedByServer: result[4] as bool?,
+      mutedByPublisher: result[5] as bool?,
+      moderation: result[6]! as String,
+      moderationPauseReason: result[7] as String?,
+      moderationPauseResumesAt: result[8] as int?,
+      layers: (result[9] as List<Object?>?)?.cast<LayerMsg>(),
+      hasTrack: result[10]! as bool,
+      subscribed: result[11]! as bool,
+      paused: result[12]! as bool,
+      quality: result[13]! as String,
+      priority: result[14]! as int,
     );
   }
 
@@ -517,7 +542,7 @@ class PublicationMsg {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(sid, other.sid) && _deepEquals(kind, other.kind) && _deepEquals(source, other.source) && _deepEquals(muted, other.muted) && _deepEquals(moderation, other.moderation) && _deepEquals(layers, other.layers) && _deepEquals(hasTrack, other.hasTrack) && _deepEquals(subscribed, other.subscribed) && _deepEquals(paused, other.paused) && _deepEquals(quality, other.quality) && _deepEquals(priority, other.priority);
+    return _deepEquals(sid, other.sid) && _deepEquals(kind, other.kind) && _deepEquals(source, other.source) && _deepEquals(muted, other.muted) && _deepEquals(mutedByServer, other.mutedByServer) && _deepEquals(mutedByPublisher, other.mutedByPublisher) && _deepEquals(moderation, other.moderation) && _deepEquals(moderationPauseReason, other.moderationPauseReason) && _deepEquals(moderationPauseResumesAt, other.moderationPauseResumesAt) && _deepEquals(layers, other.layers) && _deepEquals(hasTrack, other.hasTrack) && _deepEquals(subscribed, other.subscribed) && _deepEquals(paused, other.paused) && _deepEquals(quality, other.quality) && _deepEquals(priority, other.priority);
   }
 
   @override
@@ -526,7 +551,7 @@ class PublicationMsg {
 
   @override
   String toString() {
-    return 'PublicationMsg(sid: $sid, kind: $kind, source: $source, muted: $muted, moderation: $moderation, layers: $layers, hasTrack: $hasTrack, subscribed: $subscribed, paused: $paused, quality: $quality, priority: $priority)';
+    return 'PublicationMsg(sid: $sid, kind: $kind, source: $source, muted: $muted, mutedByServer: $mutedByServer, mutedByPublisher: $mutedByPublisher, moderation: $moderation, moderationPauseReason: $moderationPauseReason, moderationPauseResumesAt: $moderationPauseResumesAt, layers: $layers, hasTrack: $hasTrack, subscribed: $subscribed, paused: $paused, quality: $quality, priority: $priority)';
   }
 }
 
@@ -1030,7 +1055,8 @@ class RoomEventMsg {
   /// `trackMuted`: muted. `moderationStatus`: available. `reconnected`: resumed.
   bool? flag;
 
-  /// `moderation`: state, category, action, incidentId. `trackModerationStatus`:
+  /// `moderation`: state, category, action, incidentId (with `paused`, the
+  /// reason and the date are the publication's moderationPause). `trackModerationStatus`:
   /// moderation, reason, failMode. `moderationStatus`: failMode, processedIn.
   /// `participantLeft`: reason. `trackPaused` / `trackResumed`: reason.
   /// `disconnected`: reason. `connectionQuality`: quality. `limitExceeded`:

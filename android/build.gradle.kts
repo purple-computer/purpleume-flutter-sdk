@@ -1,5 +1,5 @@
 group = "com.purpleume.flutter"
-version = "0.1.0-beta.0"
+version = "0.1.0-beta.1"
 
 buildscript {
     val kotlinVersion = "2.4.20"
@@ -17,12 +17,16 @@ buildscript {
 // The purpleUMe Android SDK is published at https://purpleume.com/maven, not on
 // Maven Central. Apps add the same repository to their settings.gradle(.kts)
 // (see the README): Gradle resolves the app's dependencies with the app's
-// repositories.
+// repositories. The repository serves com.purpleume only, and com.purpleume
+// comes only from it.
 allprojects {
     repositories {
         google()
         mavenCentral()
-        maven("https://purpleume.com/maven")
+        exclusiveContent {
+            forRepository { maven("https://purpleume.com/maven") }
+            filter { includeGroup("com.purpleume") }
+        }
     }
 }
 
@@ -63,7 +67,7 @@ kotlin {
 }
 
 dependencies {
-    // Keep it the published version: see docs/internal/plans/flutter-sdk.md section 4.
-    implementation("com.purpleume:rtc:0.1.0-beta.2")
+    // Keep it the published version of the native SDK.
+    implementation("com.purpleume:rtc:0.1.0-beta.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }

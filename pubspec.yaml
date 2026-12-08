@@ -1,6 +1,6 @@
 name: purpleume
 description: purpleUMe rooms for Flutter apps on Android and iOS. Join a room, publish your camera and microphone, show video with the moderation cover. Wraps the purpleUMe Android and iOS SDKs.
-version: 0.1.0-beta.0
+version: 0.1.0-beta.1
 homepage: https://purpleume.com/docs/flutter-sdk/
 repository: https://github.com/purple-computer/purpleume-flutter-sdk
 issue_tracker: https://github.com/purple-computer/purpleume-flutter-sdk/issues

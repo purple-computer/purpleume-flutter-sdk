@@ -19,12 +19,17 @@ extension PurpleumeError {
 @MainActor
 func publicationMsg(_ p: TrackPublication) -> PublicationMsg {
     let remote = p as? RemoteTrackPublication
+    let local = p as? LocalTrackPublication
     return PublicationMsg(
         sid: p.sid,
         kind: p.kind.rawValue,
         source: p.source.rawValue,
         muted: p.muted,
+        mutedByServer: local?.mutedByServer,
+        mutedByPublisher: local?.mutedByPublisher,
         moderation: p.moderation.rawValue,
+        moderationPauseReason: p.moderationPause?.reason,
+        moderationPauseResumesAt: p.moderationPause?.resumesAt.map { Int64(($0.timeIntervalSince1970 * 1000).rounded()) },
         layers: p.layers?.map { LayerMsg(rid: $0.rid, width: $0.width.map { Int64($0) }, height: $0.height.map { Int64($0) }) },
         hasTrack: p.track != nil,
         subscribed: remote?.subscribed ?? false,
@@ -131,7 +136,8 @@ func eventMsg(_ roomId: Int64, _ room: Room, _ e: RoomEvent) -> RoomEventMsg? {
     case let .trackMuted(p, pub, muted): return msg("trackMuted", p, pub, flag: muted)
     case let .trackPaused(p, pub, reason): return msg("trackPaused", p, pub, text1: reason)
     case let .trackResumed(p, pub, reason): return msg("trackResumed", p, pub, text1: reason)
-    case let .moderation(p, pub, state, category, action, incidentId):
+    case let .moderation(p, pub, state, category, action, incidentId, _, _):
+        // With `paused`, the reason and the date cross as the publication's moderationPause.
         return msg("moderation", p, pub, text1: state.rawValue, text2: category.rawValue, text3: action.rawValue, text4: incidentId)
     case let .trackModerationStatus(p, pub, moderation, reason, failMode):
         return msg("trackModerationStatus", p, pub, text1: moderation.rawValue, text2: reason, text3: failMode.rawValue)

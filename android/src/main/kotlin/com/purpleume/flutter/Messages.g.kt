@@ -476,7 +476,20 @@ data class PublicationMsg (
   val kind: String,
   val source: String,
   val muted: Boolean,
+  /**
+   * Your own publications only (null for remote ones): the server has muted
+   * the track, and you have muted it yourself. `muted` is either of them.
+   */
+  val mutedByServer: Boolean? = null,
+  val mutedByPublisher: Boolean? = null,
   val moderation: String,
+  /**
+   * Set exactly while [moderation] is `paused`: why the account's moderation
+   * is paused (`quota`, `review`, or a later value), and when it resumes by
+   * itself in milliseconds since the Unix epoch (null when not known).
+   */
+  val moderationPauseReason: String? = null,
+  val moderationPauseResumesAt: Long? = null,
   val layers: List<LayerMsg>? = null,
   /**
    * A playable track is there: always for your own publications, once
@@ -495,14 +508,18 @@ data class PublicationMsg (
       val kind = pigeonVar_list[1] as String
       val source = pigeonVar_list[2] as String
       val muted = pigeonVar_list[3] as Boolean
-      val moderation = pigeonVar_list[4] as String
-      val layers = pigeonVar_list[5] as List<LayerMsg>?
-      val hasTrack = pigeonVar_list[6] as Boolean
-      val subscribed = pigeonVar_list[7] as Boolean
-      val paused = pigeonVar_list[8] as Boolean
-      val quality = pigeonVar_list[9] as String
-      val priority = pigeonVar_list[10] as Long
-      return PublicationMsg(sid, kind, source, muted, moderation, layers, hasTrack, subscribed, paused, quality, priority)
+      val mutedByServer = pigeonVar_list[4] as Boolean?
+      val mutedByPublisher = pigeonVar_list[5] as Boolean?
+      val moderation = pigeonVar_list[6] as String
+      val moderationPauseReason = pigeonVar_list[7] as String?
+      val moderationPauseResumesAt = pigeonVar_list[8] as Long?
+      val layers = pigeonVar_list[9] as List<LayerMsg>?
+      val hasTrack = pigeonVar_list[10] as Boolean
+      val subscribed = pigeonVar_list[11] as Boolean
+      val paused = pigeonVar_list[12] as Boolean
+      val quality = pigeonVar_list[13] as String
+      val priority = pigeonVar_list[14] as Long
+      return PublicationMsg(sid, kind, source, muted, mutedByServer, mutedByPublisher, moderation, moderationPauseReason, moderationPauseResumesAt, layers, hasTrack, subscribed, paused, quality, priority)
     }
   }
   fun toList(): List<Any?> {
@@ -511,7 +528,11 @@ data class PublicationMsg (
       kind,
       source,
       muted,
+      mutedByServer,
+      mutedByPublisher,
       moderation,
+      moderationPauseReason,
+      moderationPauseResumesAt,
       layers,
       hasTrack,
       subscribed,
@@ -528,7 +549,7 @@ data class PublicationMsg (
       return true
     }
     val other = other as PublicationMsg
-    return MessagesPigeonUtils.deepEquals(this.sid, other.sid) && MessagesPigeonUtils.deepEquals(this.kind, other.kind) && MessagesPigeonUtils.deepEquals(this.source, other.source) && MessagesPigeonUtils.deepEquals(this.muted, other.muted) && MessagesPigeonUtils.deepEquals(this.moderation, other.moderation) && MessagesPigeonUtils.deepEquals(this.layers, other.layers) && MessagesPigeonUtils.deepEquals(this.hasTrack, other.hasTrack) && MessagesPigeonUtils.deepEquals(this.subscribed, other.subscribed) && MessagesPigeonUtils.deepEquals(this.paused, other.paused) && MessagesPigeonUtils.deepEquals(this.quality, other.quality) && MessagesPigeonUtils.deepEquals(this.priority, other.priority)
+    return MessagesPigeonUtils.deepEquals(this.sid, other.sid) && MessagesPigeonUtils.deepEquals(this.kind, other.kind) && MessagesPigeonUtils.deepEquals(this.source, other.source) && MessagesPigeonUtils.deepEquals(this.muted, other.muted) && MessagesPigeonUtils.deepEquals(this.mutedByServer, other.mutedByServer) && MessagesPigeonUtils.deepEquals(this.mutedByPublisher, other.mutedByPublisher) && MessagesPigeonUtils.deepEquals(this.moderation, other.moderation) && MessagesPigeonUtils.deepEquals(this.moderationPauseReason, other.moderationPauseReason) && MessagesPigeonUtils.deepEquals(this.moderationPauseResumesAt, other.moderationPauseResumesAt) && MessagesPigeonUtils.deepEquals(this.layers, other.layers) && MessagesPigeonUtils.deepEquals(this.hasTrack, other.hasTrack) && MessagesPigeonUtils.deepEquals(this.subscribed, other.subscribed) && MessagesPigeonUtils.deepEquals(this.paused, other.paused) && MessagesPigeonUtils.deepEquals(this.quality, other.quality) && MessagesPigeonUtils.deepEquals(this.priority, other.priority)
   }
 
   override fun hashCode(): Int {
@@ -537,7 +558,11 @@ data class PublicationMsg (
     result = 31 * result + MessagesPigeonUtils.deepHash(this.kind)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.source)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.muted)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.mutedByServer)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.mutedByPublisher)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.moderation)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.moderationPauseReason)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.moderationPauseResumesAt)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.layers)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.hasTrack)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.subscribed)
@@ -547,7 +572,7 @@ data class PublicationMsg (
     return result
   }
   override fun toString(): String {
-    return "PublicationMsg(sid=$sid, kind=$kind, source=$source, muted=$muted, moderation=$moderation, layers=$layers, hasTrack=$hasTrack, subscribed=$subscribed, paused=$paused, quality=$quality, priority=$priority)"
+    return "PublicationMsg(sid=$sid, kind=$kind, source=$source, muted=$muted, mutedByServer=$mutedByServer, mutedByPublisher=$mutedByPublisher, moderation=$moderation, moderationPauseReason=$moderationPauseReason, moderationPauseResumesAt=$moderationPauseResumesAt, layers=$layers, hasTrack=$hasTrack, subscribed=$subscribed, paused=$paused, quality=$quality, priority=$priority)"
   }
 }
 
@@ -950,7 +975,8 @@ data class RoomEventMsg (
   /** `trackMuted`: muted. `moderationStatus`: available. `reconnected`: resumed. */
   val flag: Boolean? = null,
   /**
-   * `moderation`: state, category, action, incidentId. `trackModerationStatus`:
+   * `moderation`: state, category, action, incidentId (with `paused`, the
+   * reason and the date are the publication's moderationPause). `trackModerationStatus`:
    * moderation, reason, failMode. `moderationStatus`: failMode, processedIn.
    * `participantLeft`: reason. `trackPaused` / `trackResumed`: reason.
    * `disconnected`: reason. `connectionQuality`: quality. `limitExceeded`:

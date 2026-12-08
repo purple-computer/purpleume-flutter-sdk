@@ -106,7 +106,11 @@ class PublicationMsg {
     required this.kind,
     required this.source,
     required this.muted,
+    this.mutedByServer,
+    this.mutedByPublisher,
     required this.moderation,
+    this.moderationPauseReason,
+    this.moderationPauseResumesAt,
     this.layers,
     required this.hasTrack,
     required this.subscribed,
@@ -118,7 +122,18 @@ class PublicationMsg {
   String kind;
   String source;
   bool muted;
+
+  /// Your own publications only (null for remote ones): the server has muted
+  /// the track, and you have muted it yourself. `muted` is either of them.
+  bool? mutedByServer;
+  bool? mutedByPublisher;
   String moderation;
+
+  /// Set exactly while [moderation] is `paused`: why the account's moderation
+  /// is paused (`quota`, `review`, or a later value), and when it resumes by
+  /// itself in milliseconds since the Unix epoch (null when not known).
+  String? moderationPauseReason;
+  int? moderationPauseResumesAt;
   List<LayerMsg>? layers;
 
   /// A playable track is there: always for your own publications, once
@@ -279,7 +294,8 @@ class RoomEventMsg {
   /// `trackMuted`: muted. `moderationStatus`: available. `reconnected`: resumed.
   bool? flag;
 
-  /// `moderation`: state, category, action, incidentId. `trackModerationStatus`:
+  /// `moderation`: state, category, action, incidentId (with `paused`, the
+  /// reason and the date are the publication's moderationPause). `trackModerationStatus`:
   /// moderation, reason, failMode. `moderationStatus`: failMode, processedIn.
   /// `participantLeft`: reason. `trackPaused` / `trackResumed`: reason.
   /// `disconnected`: reason. `connectionQuality`: quality. `limitExceeded`:

@@ -8,7 +8,7 @@ It wraps the purpleUMe [Android SDK](https://github.com/purple-computer/purpleum
 simulcast, statistics and the moderation cover are theirs. The names are those of the Web, Android
 and iOS SDKs: `Room.connect(token)`, participants, publications, events and errors.
 
-> Preview release (`0.1.0-beta.0`). Screen sharing and messages are not available yet.
+> Preview release (`0.1.0-beta.1`). Screen sharing and messages are not available yet.
 
 ## Requirements
 
@@ -31,7 +31,10 @@ allprojects {
     repositories {
         google()
         mavenCentral()
-        maven("https://purpleume.com/maven")
+        maven {
+            url = uri("https://purpleume.com/maven")
+            content { includeGroup("com.purpleume") }
+        }
     }
 }
 ```
@@ -130,7 +133,49 @@ A track flagged with the action `blur` is blurred in its `VideoView`s (on Androi
 Android 12; below that, an opaque cover). A track the server withholds (action `block`) is covered.
 The `Moderation` and `TrackModerationStatus` events and `publication.moderation` are those of the
 other SDKs. Set `ConnectOptions(moderation: ModerationOptions(autoBlur: false))` to draw your own
-cover for blurred tracks.
+cover for blurred tracks. When the project's moderation settings stop moderating a published track,
+`publication.moderation` becomes `off` and its cover goes.
+
+### When the account's moderation is paused
+
+On the Free plan moderation has a monthly limit. When the account reaches it, uses up its free
+allowance, or while its sign-up is under review, the moderation of all its rooms is paused: no video
+is analysed (with fail mode `open` it keeps flowing, with `closed` the server holds it back), and the
+SDK shows no blur and no placeholder for it. Each
+moderated video track gets the `Moderation` event:
+
+```dart
+room.events.listen((event) {
+  if (event is Moderation) {
+    switch (event.state) {
+      case ModerationState.paused:
+        // event.reason: 'quota' (free moderation minutes used up) or 'review';
+        // event.resumesAt: a DateTime (UTC) or null
+        holdBackFromPublicView(event.publication);
+      case ModerationState.resumed:
+        releaseHold(event.publication); // analysed again; publication.moderation is clear
+      default:
+        break;
+    }
+  }
+});
+```
+
+While paused, `publication.moderation` is `TrackModerationState.paused` and
+`publication.moderationPause` holds `reason` and `resumesAt`. `category` and `action` carry nothing
+with `paused` and `resumed`; treat a `reason` other than `quota` and `review` as opaque. A
+participant who joins during a pause sees `paused` on the remote tracks without an event. What to
+do with video that is not analysed is your choice: the safe side is to stop showing it to people
+who did not choose to see it, or to show a notice that it is not being checked.
+
+## Muted by you, muted by the server
+
+A host can mute a participant through the REST API. Your own publication keeps the two mutes apart:
+`mutedByServer` is the server's, `mutedByPublisher` is yours (`setMuted`, and the camera the native
+SDK mutes while the app is in the background), and `muted` is true while either is. While the server
+mutes a track, `setMuted(publication, false)` throws `PurpleumeException` `forbidden` and changes
+nothing; muting it yourself is allowed, and a track you muted stays muted when the server lifts its
+mute. `TrackMuted` also fires for your own publications when only who holds the mute changes.
 
 ## Differences from the native SDKs
 

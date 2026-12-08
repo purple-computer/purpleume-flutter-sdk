@@ -9,13 +9,26 @@ import 'package:purpleume/src/room.dart' show debugSetPlatform;
 // The native side, faked: it keeps a room as messages and answers with
 // snapshots of it, as the plugins do.
 
-PublicationMsg pub(String sid, {String kind = 'video', String source = 'camera', bool track = false, bool muted = false}) =>
+PublicationMsg pub(String sid,
+        {String kind = 'video',
+        String source = 'camera',
+        bool track = false,
+        bool muted = false,
+        bool? mutedByServer,
+        bool? mutedByPublisher,
+        String moderation = 'clear',
+        String? pauseReason,
+        int? pauseResumesAt}) =>
     PublicationMsg(
       sid: sid,
       kind: kind,
       source: source,
       muted: muted,
-      moderation: 'clear',
+      mutedByServer: mutedByServer,
+      mutedByPublisher: mutedByPublisher,
+      moderation: moderation,
+      moderationPauseReason: pauseReason,
+      moderationPauseResumesAt: pauseResumesAt,
       hasTrack: track,
       subscribed: track,
       paused: false,
@@ -70,6 +83,15 @@ class FakeHost extends PurpleumeHostApi {
   Future<void> subscribe(int roomId, String trackSid) async {
     calls.add('subscribe $trackSid');
     remotes = [part('bob', 'pa_bob', [pub(trackSid, track: true)])];
+  }
+
+  /// What the native side refuses `setMuted` with, when anything.
+  PlatformException? muteError;
+
+  @override
+  Future<void> setMuted(int roomId, String trackSid, bool muted) async {
+    calls.add('setMuted $trackSid $muted');
+    if (muteError != null) throw muteError!;
   }
 
   @override
@@ -304,5 +326,132 @@ void main() {
     native.add(ev(host, 'participantLeft', participant: goneBob));
     await flush();
     expect((events.last as ParticipantLeft).reason, isNull);
+  });
+
+  test('your own publication tells the mute of the server from your own; an unmute it refuses throws forbidden', () async {
+    final room = await Room.connect('tok');
+    final cam = await room.localParticipant.publishCamera();
+    final events = <RoomEvent>[];
+    room.events.listen(events.add);
+    final me = host.snap().localParticipant.participant;
+    host.locals = [pub('tr_me_cam', track: true, muted: true, mutedByServer: true, mutedByPublisher: false)];
+    native.add(ev(host, 'trackMuted', participant: me, publication: host.locals.first, flag: true));
+    await flush();
+    expect(cam.muted, isTrue);
+    expect(cam.mutedByServer, isTrue);
+    expect(cam.mutedByPublisher, isFalse);
+    expect((events.last as TrackMuted).publication, same(cam));
+
+    host.muteError = PlatformException(
+      code: 'forbidden',
+      message: 'the server muted this track; only the server can unmute it',
+      details: ErrorMsg(code: 'forbidden', message: 'the server muted this track; only the server can unmute it', retryable: false),
+    );
+    await expectLater(
+      room.localParticipant.setMuted(cam, false),
+      throwsA(isA<PurpleumeException>().having((e) => e.code, 'code', PurpleumeErrorCode.forbidden)),
+    );
+    host.muteError = null;
+
+    // You mute it too; the server lifts its mute; yours stays.
+    await room.localParticipant.setMuted(cam, true);
+    expect(host.calls.last, 'setMuted tr_me_cam true');
+    host.locals = [pub('tr_me_cam', track: true, muted: true, mutedByServer: false, mutedByPublisher: true)];
+    native.add(ev(host, 'trackMuted', participant: me, publication: host.locals.first, flag: true));
+    await flush();
+    expect(cam.muted, isTrue);
+    expect(cam.mutedByServer, isFalse);
+    expect(cam.mutedByPublisher, isTrue);
+  });
+
+  test('a track the settings stop moderating is off', () async {
+    final room = await Room.connect('tok');
+    final cam = room.remoteParticipants['bob']!.publications['tr_bob_cam']!;
+    final events = <RoomEvent>[];
+    room.events.listen(events.add);
+    host.remotes = [part('bob', 'pa_bob', [pub('tr_bob_cam', moderation: 'off')])];
+    native.add(RoomEventMsg(
+      roomId: 1,
+      type: 'trackModerationStatus',
+      room: host.snap(),
+      participantSid: 'pa_bob',
+      trackSid: 'tr_bob_cam',
+      text1: 'off',
+      text3: 'open',
+    ));
+    await flush();
+    final e = events.single as TrackModerationStatus;
+    expect(e.moderation, TrackModerationState.off);
+    expect(e.publication, same(cam));
+    expect(cam.moderation, TrackModerationState.off);
+  });
+
+  test('a pause of the moderation reaches the event and the publication; a resume clears it', () async {
+    final room = await Room.connect('tok');
+    final cam = room.remoteParticipants['bob']!.publications['tr_bob_cam']!;
+    final events = <RoomEvent>[];
+    room.events.listen(events.add);
+    final resumesAt = DateTime.utc(2027, 1, 7);
+    host.remotes = [
+      part('bob', 'pa_bob', [pub('tr_bob_cam', moderation: 'paused', pauseReason: 'quota', pauseResumesAt: resumesAt.millisecondsSinceEpoch)])
+    ];
+    native.add(RoomEventMsg(
+      roomId: 1,
+      type: 'moderation',
+      room: host.snap(),
+      participantSid: 'pa_bob',
+      trackSid: 'tr_bob_cam',
+      text1: 'paused',
+    ));
+    await flush();
+    final paused = events.single as Moderation;
+    expect(paused.state, ModerationState.paused);
+    expect(paused.reason, 'quota');
+    expect(paused.resumesAt, resumesAt);
+    expect(paused.resumesAt!.isUtc, isTrue);
+    expect(paused.category, ModerationCategory.unknown);
+    expect(paused.action, ModerationAction.notify);
+    expect(paused.publication, same(cam));
+    expect(cam.moderation, TrackModerationState.paused);
+    expect(cam.moderationPause, ModerationPause(reason: 'quota', resumesAt: resumesAt));
+
+    // An unknown reason is passed through; no date.
+    host.remotes = [part('bob', 'pa_bob', [pub('tr_bob_cam', moderation: 'paused', pauseReason: 'a_reason_from_the_future')])];
+    native.add(RoomEventMsg(roomId: 1, type: 'moderation', room: host.snap(), participantSid: 'pa_bob', trackSid: 'tr_bob_cam', text1: 'paused'));
+    await flush();
+    expect((events.last as Moderation).reason, 'a_reason_from_the_future');
+    expect((events.last as Moderation).resumesAt, isNull);
+    expect(cam.moderationPause, const ModerationPause(reason: 'a_reason_from_the_future'));
+
+    host.remotes = [part('bob', 'pa_bob', [pub('tr_bob_cam', moderation: 'clear')])];
+    native.add(RoomEventMsg(roomId: 1, type: 'moderation', room: host.snap(), participantSid: 'pa_bob', trackSid: 'tr_bob_cam', text1: 'resumed'));
+    await flush();
+    final resumed = events.last as Moderation;
+    expect(resumed.state, ModerationState.resumed);
+    expect(resumed.reason, isNull);
+    expect(resumed.resumesAt, isNull);
+    expect(cam.moderation, TrackModerationState.clear);
+    expect(cam.moderationPause, isNull);
+
+    // Flagged carries no reason, as before.
+    host.remotes = [part('bob', 'pa_bob', [pub('tr_bob_cam', moderation: 'flagged')])];
+    native.add(RoomEventMsg(
+        roomId: 1, type: 'moderation', room: host.snap(), participantSid: 'pa_bob', trackSid: 'tr_bob_cam', text1: 'flagged', text2: 'sexual', text3: 'blur'));
+    await flush();
+    final flagged = events.last as Moderation;
+    expect(flagged.state, ModerationState.flagged);
+    expect(flagged.category, ModerationCategory.sexual);
+    expect(flagged.reason, isNull);
+    expect(events, hasLength(4));
+  });
+
+  test('a track that is paused when you join is paused without an event', () async {
+    host.remotes = [
+      part('bob', 'pa_bob', [pub('tr_bob_cam', moderation: 'paused', pauseReason: 'review')])
+    ];
+    final room = await Room.connect('tok');
+    final cam = room.remoteParticipants['bob']!.publications['tr_bob_cam']!;
+    expect(cam.moderation, TrackModerationState.paused);
+    expect(cam.moderationPause, const ModerationPause(reason: 'review'));
   });
 }

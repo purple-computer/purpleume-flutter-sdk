@@ -339,13 +339,19 @@ class Room extends ChangeNotifier implements RoomHost {
         out = TrackResumed(who, pub(who) as RemoteTrackPublication, e.text1 ?? 'bandwidth');
       case 'moderation':
         final who = p();
+        final publication = pub(who);
+        final state = ModerationState.of(e.text1);
+        // With `paused`, the reason and the date travel as the publication's pause.
+        final pause = state == ModerationState.paused ? publication.moderationPause : null;
         out = Moderation(
           who,
-          pub(who),
-          ModerationState.of(e.text1),
+          publication,
+          state,
           ModerationCategory.of(e.text2),
           ModerationAction.of(e.text3),
           e.text4,
+          pause?.reason,
+          pause?.resumesAt,
         );
       case 'trackModerationStatus':
         final who = p();

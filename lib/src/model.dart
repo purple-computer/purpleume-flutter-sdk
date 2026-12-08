@@ -60,8 +60,17 @@ sealed class TrackPublication {
   /// True while the publisher (or the server) has muted the track.
   bool muted = false;
 
-  /// Current moderation state of the track.
+  /// Current moderation state of the track. [TrackModerationState.off] also
+  /// once the project's settings stop moderating a published track; its cover
+  /// is lifted then.
   TrackModerationState moderation = TrackModerationState.off;
+
+  /// Why the account's moderation is paused, and when it resumes if known.
+  /// Set exactly while [moderation] is [TrackModerationState.paused]: the
+  /// track is not analysed (with fail mode `open` it keeps flowing, with
+  /// `closed` the server holds it back) and its [VideoView]s show no blur and
+  /// no placeholder. What to do with such video is your choice.
+  ModerationPause? moderationPause;
 
   /// The simulcast layers of a video track, lowest resolution first. `null`
   /// for audio and for video sent as a single encoding.
@@ -73,6 +82,7 @@ sealed class TrackPublication {
   void apply(PublicationMsg m) {
     muted = m.muted;
     moderation = TrackModerationState.of(m.moderation);
+    moderationPause = moderation == TrackModerationState.paused ? ModerationPause.fromMsg(m) : null;
     layers = m.layers?.map((l) => TrackLayer(l.rid, width: l.width, height: l.height)).toList();
   }
 }
@@ -84,6 +94,26 @@ final class LocalTrackPublication extends TrackPublication {
 
   @override
   final Track track;
+
+  /// True while the server has muted the track (the REST API, for example a
+  /// host muting a participant). Only the server can lift it:
+  /// [LocalParticipant.setMuted] with `false` throws [PurpleumeException]
+  /// `forbidden` meanwhile. [muted] is true as well.
+  bool mutedByServer = false;
+
+  /// True while you have muted the track yourself ([LocalParticipant.setMuted],
+  /// or the SDK's camera mute while the app is in the background). Kept apart
+  /// from [mutedByServer]: you can mute a track the server has muted, and it
+  /// stays muted when the server lifts its mute. [muted] is
+  /// `mutedByPublisher || mutedByServer`.
+  bool mutedByPublisher = false;
+
+  @override
+  void apply(PublicationMsg m) {
+    super.apply(m);
+    mutedByServer = m.mutedByServer ?? false;
+    mutedByPublisher = m.mutedByPublisher ?? false;
+  }
 }
 
 /// A track published by a remote participant.
@@ -299,6 +329,11 @@ final class LocalParticipant extends Participant {
 
   /// Mute or unmute one publication. A muted track stays published but sends
   /// no media.
+  ///
+  /// Unmuting a track the server has muted
+  /// ([LocalTrackPublication.mutedByServer]) throws [PurpleumeException]
+  /// `forbidden` and changes nothing; muting it is allowed, and your mute then
+  /// stays when the server lifts its own.
   Future<void> setMuted(LocalTrackPublication publication, bool muted) => host.setMuted(publication.sid, muted);
 
   /// Mute or unmute every publication with the given source.
@@ -340,6 +375,36 @@ class ConnectionInfo {
         rttMs: m.rttMs,
         coreId: m.coreId,
       );
+}
+
+/// Why the account's moderation is paused, and when it resumes by itself.
+class ModerationPause {
+  const ModerationPause({required this.reason, this.resumesAt});
+
+  /// `"quota"` (the Free plan's moderation minutes or the free allowance are
+  /// used up) or `"review"` (the account's sign-up is under review). Treat
+  /// other values as opaque.
+  final String reason;
+
+  /// When moderation resumes by itself (the next billing period, with
+  /// `"quota"`), in UTC; `null` when no date is known.
+  final DateTime? resumesAt;
+
+  static ModerationPause fromMsg(PublicationMsg m) => ModerationPause(
+        reason: m.moderationPauseReason ?? '',
+        resumesAt: m.moderationPauseResumesAt == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(m.moderationPauseResumesAt!, isUtc: true),
+      );
+
+  @override
+  bool operator ==(Object other) => other is ModerationPause && other.reason == reason && other.resumesAt == resumesAt;
+
+  @override
+  int get hashCode => Object.hash(reason, resumesAt);
+
+  @override
+  String toString() => 'ModerationPause(reason: $reason, resumesAt: $resumesAt)';
 }
 
 /// Latest moderation availability for a room, and where its frames are analysed.

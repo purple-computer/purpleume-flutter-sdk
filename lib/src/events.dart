@@ -60,7 +60,10 @@ final class TrackUnsubscribed extends RoomEvent {
   final Track track;
 }
 
-/// A publication was muted or unmuted, by its publisher or by the server.
+/// A publication was muted or unmuted, by its publisher or by the server. For
+/// your own publications it also fires when who holds the mute changes
+/// ([LocalTrackPublication.mutedByServer],
+/// [LocalTrackPublication.mutedByPublisher]) while [muted] stays the same.
 final class TrackMuted extends RoomEvent {
   const TrackMuted(this.participant, this.publication, this.muted);
   final Participant participant;
@@ -86,10 +89,21 @@ final class TrackResumed extends RoomEvent {
   final String reason;
 }
 
-/// A video track was flagged or cleared. The participant may be you: your own
-/// tracks are moderated too.
+/// A video track was flagged or cleared, or the account's moderation was
+/// paused or resumed. The participant may be you: your own tracks are
+/// moderated too.
+///
+/// [ModerationState.paused]: the Free plan's moderation minutes or free
+/// allowance are used up, or the sign-up is under review. The track keeps
+/// flowing and is not analysed; the SDK shows no blur and no placeholder.
+/// [reason] and [resumesAt] say why and until when, as
+/// `publication.moderationPause` does. [ModerationState.resumed]: analysed
+/// again, `publication.moderation` is [TrackModerationState.clear]. With
+/// `paused` and `resumed`, [category] is [ModerationCategory.unknown] and
+/// [action] is [ModerationAction.notify]: ignore them.
 final class Moderation extends RoomEvent {
-  const Moderation(this.participant, this.publication, this.state, this.category, this.action, [this.incidentId]);
+  const Moderation(this.participant, this.publication, this.state, this.category, this.action,
+      [this.incidentId, this.reason, this.resumesAt]);
   final Participant participant;
   final TrackPublication publication;
   final ModerationState state;
@@ -99,13 +113,22 @@ final class Moderation extends RoomEvent {
   /// The moderation incident on the server (`inc_...`), the same id as in
   /// webhooks and the REST API. `null` when the server gave none.
   final String? incidentId;
+
+  /// With [ModerationState.paused]: why, `"quota"` or `"review"` (treat other
+  /// values as opaque). `null` with the other states.
+  final String? reason;
+
+  /// With [ModerationState.paused]: when moderation resumes by itself (UTC);
+  /// `null` when no date is known, and with the other states.
+  final DateTime? resumesAt;
 }
 
 /// One video track stopped being analysed, or is analysed again, while
 /// moderation as a whole is available. While [moderation] is
 /// [TrackModerationState.unavailable] and [failMode] is
 /// [ModerationFailMode.closed], the server withholds the track and its
-/// [VideoView]s show a placeholder.
+/// [VideoView]s show a placeholder. [moderation] is [TrackModerationState.off]
+/// when the project's settings no longer moderate the track.
 final class TrackModerationStatus extends RoomEvent {
   const TrackModerationStatus(this.participant, this.publication, this.moderation, this.reason, this.failMode);
   final Participant participant;
