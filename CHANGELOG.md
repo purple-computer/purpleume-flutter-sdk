@@ -1,3 +1,13 @@
+## 0.1.0-beta.4
+
+- Wraps the purpleUMe Android SDK 0.1.0-beta.5 and iOS SDK 0.1.0-beta.6 (before: 0.1.0-beta.4 and
+  0.1.0-beta.5).
+- iOS: with `manageAudio: false`, the category options and mode the app set on `AVAudioSession`
+  (with the category `playAndRecord`) stay as they are when the microphone or playout starts.
+  Before, WebRTC put back its own options.
+- A publish that times out says where it stood: whether an offer carried the track and how long
+  the exchange with the server has been waiting.
+
 ## 0.1.0-beta.3
 
 - Wraps the purpleUMe Android SDK 0.1.0-beta.4 and iOS SDK 0.1.0-beta.5 (before: 0.1.0-beta.3 and
