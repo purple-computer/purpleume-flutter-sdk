@@ -13,7 +13,7 @@ let package = Package(
     dependencies: [
         .package(name: "FlutterFramework", path: "../FlutterFramework"),
         // Keep it the published version of the native SDK.
-        .package(url: "https://github.com/purple-computer/purpleume-ios-sdk.git", exact: "0.1.0-beta.4"),
+        .package(url: "https://github.com/purple-computer/purpleume-ios-sdk.git", exact: "0.1.0-beta.5"),
     ],
     targets: [
         .target(

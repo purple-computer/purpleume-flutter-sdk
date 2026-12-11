@@ -1,5 +1,5 @@
 group = "com.purpleume.flutter"
-version = "0.1.0-beta.2"
+version = "0.1.0-beta.3"
 
 buildscript {
     val kotlinVersion = "2.4.20"
@@ -68,6 +68,6 @@ kotlin {
 
 dependencies {
     // Keep it the published version of the native SDK.
-    implementation("com.purpleume:rtc:0.1.0-beta.3")
+    implementation("com.purpleume:rtc:0.1.0-beta.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }

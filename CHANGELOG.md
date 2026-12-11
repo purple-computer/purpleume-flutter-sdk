@@ -1,3 +1,11 @@
+## 0.1.0-beta.3
+
+- Wraps the purpleUMe Android SDK 0.1.0-beta.4 and iOS SDK 0.1.0-beta.5 (before: 0.1.0-beta.3 and
+  0.1.0-beta.4).
+- A connection that never opened says which host had no WebSocket connection and that a proxy, a
+  firewall or a VPN may be blocking it, with the address of the network test
+  (https://purpleume.com/network-test/). The code stays `connectionFailed`.
+
 ## 0.1.0-beta.2
 
 - Android: 0.1.0-beta.1 did not compile (`Unresolved reference 'LocalTrackPublication'` in
